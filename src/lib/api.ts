@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 // Правильный вариант — вызывать Telegram из Supabase Edge Function.
 
 // Вставь сюда свой реальный токен бота от BotFather
-const BOT_TOKEN = "8930796552:AAGaXKS89TcPsz7vrkZeSQbWxwYL18gSry0"; 
+const BOT_TOKEN = "8930796552:AAHnpCeoUdmhpYc9OQLZeStof4nRa6uDVNE"; 
 const TEACHER_CHAT_ID = "830672781";
 
 const WebApp = typeof window !== 'undefined' ? (window as any).Telegram?.WebApp : null;
