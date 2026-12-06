@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "postdeploy": "curl -s -X POST 'https://api.telegram.org/bot8930796552:AAHnpCeoUdmhpYc9OQLZeStof4nRa6uDVNE/setWebhook' -H 'Content-Type: application/json' -d '{\"url\": \"https://tutor-bot-webhook.lphabardo.workers.dev\"}'"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
