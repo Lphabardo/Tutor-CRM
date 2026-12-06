@@ -1,53 +1,14 @@
 import { supabase } from '../supabase';
 
-// ВНИМАНИЕ: токен бота в клиентском коде виден всем. Это временное решение.
-// Правильный вариант — вызывать Telegram из Supabase Edge Function.
-
-// Вставь сюда свой реальный токен бота от BotFather
-const BOT_TOKEN = "8930796552:AAHnpCeoUdmhpYc9OQLZeStof4nRa6uDVNE"; 
-const TEACHER_CHAT_ID = "830672781";
-
 const WebApp = typeof window !== 'undefined' ? (window as any).Telegram?.WebApp : null;
 
-function escapeHtml(s: string) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-
-
-async function notifyTeacher(text: string, html = false) {
-  // Токен теперь всегда есть, так как он в коде выше
-  
-  const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
-  
-  const body = JSON.stringify({
-    chat_id: TEACHER_CHAT_ID,
-    text,
-    ...(html ? { parse_mode: 'HTML' } : {})
-  });
-
+// Уведомление преподавателю: токен бота хранится только на сервере (функция notify-teacher)
+async function notifyTeacher(type: 'payment' | 'feedback', id: string) {
   try {
-    // Пробуем отправить напрямую (без прокси, так как в Украине блокировок нет)
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: body
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(`Ошибка Telegram API (${response.status}): ${JSON.stringify(errorData)}`);
-    }
-    
-    const result = await response.json();
-    if (result.ok) {
-      console.log('✅ Уведомление успешно отправлено!');
-    } else {
-      console.error('Ошибка ответа Telegram:', result);
-    }
-
+    const { error } = await supabase.functions.invoke('notify-teacher', { body: { type, id } });
+    if (error) console.error('Не удалось отправить уведомление:', error);
   } catch (err) {
-    console.error('❌ Не удалось отправить уведомление:', err);
+    console.error('Не удалось отправить уведомление:', err);
   }
 }
 
@@ -224,11 +185,14 @@ export async function getFeedbacks() {
 }
 
 export async function sendFeedback(studentName: string, message: string) {
-  // ИСПРАВЛЕНО: раньше ошибка записи в БД не проверялась
-  const { error } = await supabase.from('student_feedback').insert({ student_name: studentName, message });
+  const { data, error } = await supabase
+    .from('student_feedback')
+    .insert({ student_name: studentName, message })
+    .select('id')
+    .single();
   if (error) throw error;
 
-  await notifyTeacher(`💬 НОВЫЙ ОТЗЫВ!\n\nОт: ${studentName}\nСообщение:\n${message}`);
+  await notifyTeacher('feedback', data.id);
 }
 
 export async function createLesson(studentId: string, startTime: string, topic: string) {
@@ -497,7 +461,7 @@ export async function sendPaymentReport(
   lessonsCount: number,
   paymentDate: string
 ) {
-  const { error: dbError } = await supabase
+  const { data, error } = await supabase
     .from('payment_reports')
     .insert([{
       student_id: studentId,
@@ -506,22 +470,16 @@ export async function sendPaymentReport(
       lessons_count: lessonsCount,
       payment_date: paymentDate,
       status: 'pending'
-    }]);
+    }])
+    .select('id')
+    .single();
 
-  if (dbError) {
-    console.error('Ошибка сохранения отчета в базу:', dbError);
-    throw dbError;
+  if (error) {
+    console.error('Ошибка сохранения отчета в базу:', error);
+    throw error;
   }
 
-  const message =
-    `💰 <b>НОВАЯ ОПЛАТА!</b>\n\n` +
-    `👤 <b>От:</b> ${escapeHtml(studentName)}\n` +
-    `💵 <b>Сумма:</b> ${amount} грн\n` +
-    `📚 <b>Уроков:</b> ${lessonsCount}\n` +
-    `📅 <b>Дата:</b> ${escapeHtml(paymentDate)}\n\n` +
-    `<i>Зайдите в кабинет, чтобы подтвердить и начислить уроки.</i>`;
-
-  await notifyTeacher(message, true);
+  await notifyTeacher('payment', data.id);
   return { success: true };
 }
 
