@@ -84,9 +84,23 @@ export default function OnboardingForm({ userId, onComplete }: OnboardingFormPro
               className="w-full p-3 border rounded-lg"
               required
             >
-              <option value="">Выбери язык</option>
+                            <option value="">Выбери язык</option>
               <option value="Английский">Английский</option>
               <option value="Немецкий">Немецкий</option>
+              <option value="Арабский">Арабский</option>
+              <option value="Греческий">Греческий</option>
+              <option value="Испанский">Испанский</option>
+              <option value="Итальянский">Итальянский</option>
+              <option value="Китайский">Китайский</option>
+              <option value="Корейский">Корейский</option>
+              <option value="Польский">Польский</option>
+              <option value="Португальский">Португальский</option>
+              <option value="Румынский">Румынский</option>
+              <option value="Русский">Русский</option>
+              <option value="Турецкий">Турецкий</option>
+              <option value="Украинский">Украинский</option>
+              <option value="Французский">Французский</option>
+              <option value="Японский">Японский</option>
             </select>
           </div>
 
