@@ -120,21 +120,34 @@ export async function addStudent(telegramId: number, fullName: string) {
   return data;
 }
 
-// ВАЖНО: если rpc_adjust_balance в базе уже сама пишет в transactions,
-// то запись ниже даст дубли в истории. Проверь тело функции в Supabase.
+
+
+
+
+
+
+
+// История операций пишется самой базой в той же операции, что и изменение баланса
 export async function adjustBalance(studentId: string, amount: number, reason: string) {
-  const { error: rpcError } = await supabase.rpc('rpc_adjust_balance', {
+  const { error } = await supabase.rpc('rpc_adjust_balance', {
     p_student_id: studentId,
     p_amount: amount,
     p_reason: reason
   });
-  if (rpcError) throw rpcError;
-
-  const { error: txError } = await supabase
-    .from('transactions')
-    .insert({ student_id: studentId, amount, reason });
-  if (txError) throw txError;
+  if (error) throw error;
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 export async function getStudentTransactions(studentId: string) {
   const { data, error } = await supabase
@@ -322,33 +335,37 @@ export async function cancelLesson(lessonId: string, hasValidReason: boolean = f
   return data;
 }
 
+
+
+
+
+
+
+
+
+
 export async function completeLesson(lessonId: string, topic: string) {
-  const { data: lesson } = await supabase
-    .from('tutor_lessons')
-    .select('student_id')
-    .eq('id', lessonId)
-    .single();
-
-  if (!lesson) throw new Error('Урок не найден');
-
+  // Списание урока и запись в историю делает база одной операцией
   const { error } = await supabase.rpc('rpc_complete_lesson', {
     p_lesson_id: lessonId,
     p_topic: topic
   });
   if (error) throw error;
-
-  const { error: txError } = await supabase
-    .from('transactions')
-    .insert({
-      student_id: lesson.student_id,
-      amount: -1,
-      reason: `Урок проведен: ${topic}`
-    });
-
-  if (txError) {
-    console.error('Не удалось создать запись в журнале:', txError);
-  }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export async function deleteStudent(studentId: string) {
   const { error } = await supabase
@@ -492,26 +509,17 @@ export async function getPaymentReports() {
   return data || [];
 }
 
-// Подтверждение оплаты: сначала «захватываем» заявку (только если она ещё pending),
-// затем начисляем уроки; при ошибке начисления статус откатывается.
-export async function confirmPaymentReport(request: any) {
-  const { data, error } = await supabase
-    .from('payment_reports')
-    .update({ status: 'confirmed' })
-    .eq('id', request.id)
-    .eq('status', 'pending')
-    .select();
-  if (error) throw error;
-  if (!data || data.length === 0) throw new Error('Заявка уже обработана');
 
-  try {
-    await adjustBalance(
-      request.student_id,
-      request.lessons_count,
-      `Подтверждение оплаты от ${request.payment_date}`
-    );
-  } catch (e) {
-    await supabase.from('payment_reports').update({ status: 'pending' }).eq('id', request.id);
-    throw e;
-  }
+
+
+
+
+
+
+// Подтверждение оплаты: статус заявки, баланс и история меняются одной операцией в базе
+export async function confirmPaymentReport(request: any) {
+  const { error } = await supabase.rpc('rpc_confirm_payment', {
+    p_report_id: request.id
+  });
+  if (error) throw error;
 }
